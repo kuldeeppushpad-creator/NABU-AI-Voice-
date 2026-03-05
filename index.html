@@ -173,12 +173,13 @@
 
         /* Transcript */
         .transcript-box {
-            min-height: 60px;
+            min-height: 80px;
             width: 90%;
             text-align: center;
             font-size: 1.1rem;
             color: #d1d8e0;
             font-weight: 300;
+            word-wrap: break-word;
         }
 
         /* --- CONTROLS --- */
@@ -417,11 +418,11 @@
         
         <div class="status" id="apiStatus">
             <div class="status-dot"></div>
-            <span id="statusText">API Status: Not Connected</span>
+            <span id="statusText">API Status: Connected</span>
         </div>
 
         <div class="input-group">
-            <label>OpenAI / AI Provider Key</label>
+            <label>Custom HF API Key (Optional)</label>
             <input type="password" id="apiKeyInput" placeholder="Paste your AI API key">
         </div>
 
@@ -441,6 +442,15 @@
 
     <!-- JavaScript Audio/Logic -->
     <script>
+        // --- API CONFIGURATION ---
+        const DEFAULT_API_KEY = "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";
+        const MODEL = "mistralai/Mistral-7B-Instruct-v0.2";
+        const HF_URL = `https://api-inference.huggingface.co/models/${MODEL}`;
+
+        function getActiveApiKey() {
+            return localStorage.getItem('ai_api_key') || DEFAULT_API_KEY;
+        }
+
         // --- RIPPLE EFFECT LOGIC ---
         document.querySelectorAll('.btn').forEach(button => {
             button.addEventListener('click', function (e) {
@@ -462,7 +472,7 @@
         const moodDisplay = document.getElementById('moodDisplay');
         const micBtn = document.getElementById('micBtn');
         let isListening = false;
-        let openedWindows = {}; // Store references to opened tabs
+        let openedWindows = {};
 
         // --- WEB SPEECH API SETUP ---
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -491,7 +501,7 @@
             };
 
             recognition.onerror = (event) => {
-                transcriptText.innerText = "Error occurred in recognition: " + event.error;
+                transcriptText.innerText = "Error: " + event.error;
                 resetAssistantState();
             };
 
@@ -509,7 +519,7 @@
 
         // --- ASSISTANT STATE MANAGER ---
         function setOrbState(state) {
-            orb.className = 'ai-orb'; // reset classes
+            orb.className = 'ai-orb';
             waveAnim.classList.remove('show-waves');
             
             if (state === 'idle') {
@@ -540,7 +550,7 @@
                 try {
                     recognition.start();
                 } catch(err) {
-                    console.log("Recognition already started");
+                    console.log("Recognition started");
                 }
             }
         }
@@ -553,103 +563,138 @@
 
             text = text.toLowerCase();
             let mood = "Neutral 😐";
-            let emotionType = "neutral";
 
-            if (happyWords.some(w => text.includes(w))) { mood = "Happy 😊"; emotionType = "happy"; }
-            else if (sadWords.some(w => text.includes(w))) { mood = "Sad 😔"; emotionType = "sad"; }
-            else if (angryWords.some(w => text.includes(w))) { mood = "Angry 😠"; emotionType = "angry"; }
+            if (happyWords.some(w => text.includes(w))) mood = "Happy 😊";
+            else if (sadWords.some(w => text.includes(w))) mood = "Sad 😔";
+            else if (angryWords.some(w => text.includes(w))) mood = "Angry 😠";
 
             moodDisplay.innerText = `Mood: ${mood}`;
-            return emotionType;
+            return mood;
         }
 
-        // --- COMMAND PROCESSING ---
-        function processCommand(text) {
+        // --- COMMAND PROCESSING WITH MISTRAL AI ---
+        async function processCommand(text) {
             setOrbState('thinking');
             let lowerText = text.toLowerCase();
-            let mood = detectMood(lowerText);
+            detectMood(lowerText);
             let response = "";
 
-            setTimeout(() => {
-                // 1. Emergency System
-                if (lowerText.includes('emergency') || lowerText.includes('police') || lowerText.includes('help me')) {
-                    response = "Activating emergency system immediately.";
+            // 1. Emergency System
+            if (lowerText.includes('emergency') || lowerText.includes('police') || lowerText.includes('help me')) {
+                response = "Activating emergency system immediately.";
+                speak(response);
+                triggerEmergency();
+                return;
+            }
+
+            // 2. App Control - OPEN
+            if (lowerText.includes('open youtube')) {
+                response = "Opening YouTube for you.";
+                speak(response);
+                openedWindows['youtube'] = window.open("https://www.youtube.com", "_blank");
+                return;
+            } else if (lowerText.includes('open google')) {
+                response = "Opening Google.";
+                speak(response);
+                openedWindows['google'] = window.open("https://www.google.com", "_blank");
+                return;
+            } else if (lowerText.includes('open wikipedia')) {
+                response = "Opening Wikipedia.";
+                speak(response);
+                openedWindows['wikipedia'] = window.open("https://www.wikipedia.org", "_blank");
+                return;
+            }
+            
+            // 3. App Control - CLOSE
+            if (lowerText.includes('close')) {
+                let appClosed = false;
+                for (let app in openedWindows) {
+                    if (lowerText.includes(app)) {
+                        openedWindows[app].close();
+                        response = `Closing ${app}.`;
+                        appClosed = true;
+                        break;
+                    }
+                }
+                if (appClosed) {
                     speak(response);
-                    triggerEmergency();
                     return;
                 }
+            }
 
-                // 2. App Control - OPEN
-                if (lowerText.includes('open')) {
-                    if (lowerText.includes('youtube')) {
-                        response = "Opening YouTube for you.";
-                        openedWindows['youtube'] = window.open("https://www.youtube.com", "_blank");
-                    } else if (lowerText.includes('google')) {
-                        response = "Opening Google.";
-                        openedWindows['google'] = window.open("https://www.google.com", "_blank");
-                    } else if (lowerText.includes('wikipedia')) {
-                        response = "Opening Wikipedia.";
-                        openedWindows['wikipedia'] = window.open("https://www.wikipedia.org", "_blank");
-                    } else {
-                        response = "I cannot open that application yet.";
-                    }
+            // 4. Search Commands
+            if (lowerText.includes('search')) {
+                let query = lowerText.replace('search', '').trim();
+                if (lowerText.includes('on youtube')) {
+                    query = query.replace('on youtube', '').trim();
+                    response = `Searching ${query} on YouTube.`;
+                    speak(response);
+                    window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, "_blank");
+                    return;
+                } else if (lowerText.includes('on google')) {
+                    query = query.replace('on google', '').trim();
+                    response = `Searching ${query} on Google.`;
+                    speak(response);
+                    window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, "_blank");
+                    return;
                 }
-                // 3. App Control - CLOSE
-                else if (lowerText.includes('close')) {
-                    let appClosed = false;
-                    for (let app in openedWindows) {
-                        if (lowerText.includes(app)) {
-                            openedWindows[app].close();
-                            response = `Closing ${app}.`;
-                            appClosed = true;
-                            break;
-                        }
-                    }
-                    if (!appClosed) response = "I don't have permission to close that, or it wasn't opened by me.";
-                }
-                // 4. Search Commands
-                else if (lowerText.includes('search')) {
-                    let query = lowerText.replace('search', '').trim();
-                    if (lowerText.includes('on youtube')) {
-                        query = query.replace('on youtube', '').trim();
-                        response = `Searching ${query} on YouTube.`;
-                        window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, "_blank");
-                    } else {
-                        query = query.replace('on google', '').trim();
-                        response = `Searching ${query} on Google.`;
-                        window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, "_blank");
-                    }
-                }
-                // 5. General Conversation based on Mood
-                else {
-                    if (mood === 'sad') response = "I'm sorry you are feeling down. Remember, tough times never last. I am here for you.";
-                    else if (mood === 'happy') response = "I'm glad you are feeling great! Let's keep this positive energy going.";
-                    else if (mood === 'angry') response = "Please take a deep breath. I am here to help you relax.";
-                    else {
-                        // Checking API Key for advanced AI feature (Simulated)
-                        let key = localStorage.getItem('ai_api_key');
-                        if(key) {
-                            response = "Sending query to AI server using your API key...";
-                            // Real implementation me fetch() call lagega OpenAI API ko
-                        } else {
-                            response = "Command not recognized. Please provide a valid command or set up your API key for advanced AI features.";
-                        }
-                    }
-                }
+            }
 
+            // 5. Hugging Face Mistral AI API Call
+            try {
+                const apiKey = getActiveApiKey();
+                // Formatting prompt strictly for Mistral Instruct
+                const prompt = `[INST] You are a highly advanced and concise voice assistant. Give a short, helpful answer (max 2 sentences) to this user query: "${text}" [/INST]`;
+                
+                const res = await fetch(HF_URL, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${apiKey}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        inputs: prompt,
+                        parameters: {
+                            max_new_tokens: 50,
+                            return_full_text: false,
+                            temperature: 0.7
+                        }
+                    })
+                });
+
+                if (!res.ok) throw new Error(`API Error: ${res.status}`);
+                
+                const data = await res.json();
+                
+                // Extract only AI's response text
+                response = data[0].generated_text.trim();
+                transcriptText.innerText = response; // Display text on screen
                 speak(response);
 
-            }, 1000); // Simulate thinking time
+            } catch (error) {
+                console.error("AI API Error:", error);
+                response = "I am having trouble connecting to my AI server right now.";
+                transcriptText.innerText = response;
+                speak(response);
+            }
         }
 
         // --- TEXT TO SPEECH ---
         function speak(text) {
             setOrbState('speaking');
+            
+            // Cancel any ongoing speech
+            synth.cancel();
+
             const utterance = new SpeechSynthesisUtterance(text);
             utterance.pitch = 1.1;
-            utterance.rate = 1;
+            utterance.rate = 1; // Normal speed
             
             utterance.onend = () => {
+                setOrbState('idle');
+            };
+
+            utterance.onerror = () => {
                 setOrbState('idle');
             };
 
@@ -663,7 +708,6 @@
             modal.classList.add('active');
             speak("Calling emergency contact.");
             
-            // Wait 2 seconds then trigger tel link
             setTimeout(() => {
                 window.location.href = "tel:100"; 
             }, 2000);
@@ -672,7 +716,7 @@
         function closeEmergency(e) {
             if(e) e.preventDefault();
             document.getElementById('emergencyModal').classList.remove('active');
-            synth.cancel(); // stop speaking
+            synth.cancel();
             speak("Emergency cancelled.");
         }
 
@@ -688,7 +732,7 @@
             if(key.trim() !== "") {
                 localStorage.setItem('ai_api_key', key);
                 checkApiStatus();
-                speak("API key saved successfully.");
+                speak("Custom API key saved successfully.");
             }
         }
 
@@ -697,23 +741,24 @@
             localStorage.removeItem('ai_api_key');
             document.getElementById('apiKeyInput').value = "";
             checkApiStatus();
-            speak("API key has been reset.");
+            speak("API key reset to default.");
         }
 
         function checkApiStatus() {
             const statusDiv = document.getElementById('apiStatus');
             const statusText = document.getElementById('statusText');
             
-            if (localStorage.getItem('ai_api_key')) {
+            // Because we have a default key, it's virtually always connected unless HF goes down
+            if (getActiveApiKey()) {
                 statusDiv.classList.add('connected');
-                statusText.innerText = "API Status: Connected";
+                statusText.innerText = "API Status: Connected (Active)";
             } else {
                 statusDiv.classList.remove('connected');
                 statusText.innerText = "API Status: Not Connected";
             }
         }
 
-        // Initialize API status on load
+        // Initialize status on load
         window.onload = () => {
             checkApiStatus();
         };
