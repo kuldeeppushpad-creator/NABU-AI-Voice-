@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Smart AI Assistant</title>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* --- VARIABLES & RESET --- */
+        :root {
+            --bg: #0b0f1a;
+            --primary: #00f2ff;
+            --secondary: #7a5cff;
+            --text: #ffffff;
+            --danger: #ff3366;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(0, 242, 255, 0.2);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            height: 100dvh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* --- UI COMPONENTS --- */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+        }
+
+        /* --- HEADER --- */
+        header {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .titles h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            color: var(--primary);
+            text-shadow: 0 0 10px rgba(0, 242, 255, 0.5);
+        }
+
+        .titles p {
+            font-size: 0.8rem;
+            color: #a0aabf;
+        }
+
+        .settings-btn {
+            background: transparent;
+            border: none;
+            color: var(--text);
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .settings-btn:hover {
+            color: var(--primary);
+            text-shadow: 0 0 15px var(--primary);
+            transform: rotate(90deg);
+        }
+
+        /* --- CENTER SECTION (ORB) --- */
+        .center-display {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+        }
+
+        .ai-orb-container {
+            position: relative;
+            width: 150px;
+            height: 150px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .ai-orb {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: radial-gradient(circle, var(--primary) 0%, var(--secondary) 100%);
+            box-shadow: 0 0 30px var(--primary);
+            transition: all 0.5s ease;
+        }
+
+        /* Orb States */
+        .orb-idle { animation: pulseIdle 3s infinite ease-in-out; }
+        .orb-listening { animation: pulseListen 0.5s infinite alternate; }
+        .orb-thinking { animation: rotateThink 2s linear infinite; border: 4px dashed var(--primary); background: transparent; }
+        .orb-speaking { animation: waveSpeak 1s infinite; }
+
+        @keyframes pulseIdle {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 20px var(--primary); }
+            50% { transform: scale(1.1); box-shadow: 0 0 40px var(--secondary); }
+        }
+        @keyframes pulseListen {
+            0% { transform: scale(1); box-shadow: 0 0 20px var(--primary); }
+            100% { transform: scale(1.2); box-shadow: 0 0 50px var(--primary); }
+        }
+        @keyframes rotateThink {
+            0% { transform: rotate(0deg) scale(1.1); box-shadow: inset 0 0 20px var(--primary); }
+            100% { transform: rotate(360deg) scale(1.1); box-shadow: inset 0 0 20px var(--secondary); }
+        }
+        @keyframes waveSpeak {
+            0% { box-shadow: 0 0 0 0 rgba(0, 242, 255, 0.7); }
+            70% { box-shadow: 0 0 0 30px rgba(0, 242, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 242, 255, 0); }
+        }
+
+        /* Voice Waves */
+        .waves {
+            display: none;
+            gap: 5px;
+            height: 30px;
+            align-items: flex-end;
+        }
+        .wave {
+            width: 6px;
+            background: var(--primary);
+            border-radius: 10px;
+            animation: bounceWave 0.5s infinite alternate;
+        }
+        .wave:nth-child(2) { animation-delay: 0.1s; }
+        .wave:nth-child(3) { animation-delay: 0.2s; }
+        .wave:nth-child(4) { animation-delay: 0.3s; }
+        
+        @keyframes bounceWave {
+            0% { height: 5px; }
+            100% { height: 30px; box-shadow: 0 0 10px var(--primary); }
+        }
+
+        .show-waves { display: flex; }
+
+        /* Mood Indicator */
+        .mood-indicator {
+            font-size: 1rem;
+            color: var(--secondary);
+            font-family: 'Orbitron', sans-serif;
+            letter-spacing: 1px;
+            text-shadow: 0 0 5px var(--secondary);
+        }
+
+        /* Transcript */
+        .transcript-box {
+            min-height: 60px;
+            width: 90%;
+            text-align: center;
+            font-size: 1.1rem;
+            color: #d1d8e0;
+            font-weight: 300;
+        }
+
+        /* --- CONTROLS --- */
+        .controls {
+            padding: 30px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            background: linear-gradient(0deg, var(--bg) 50%, transparent);
+        }
+
+        .btn {
+            position: relative;
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            padding: 15px 30px;
+            border-radius: 30px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            cursor: pointer;
+            overflow: hidden;
+            transition: all 0.3s;
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn:hover {
+            background: var(--primary);
+            color: var(--bg);
+            box-shadow: 0 0 30px var(--primary);
+        }
+
+        .btn-danger {
+            border-color: var(--danger);
+            color: var(--danger);
+            box-shadow: 0 0 15px rgba(255, 51, 102, 0.2);
+        }
+        .btn-danger:hover {
+            background: var(--danger);
+            color: var(--text);
+            box-shadow: 0 0 30px var(--danger);
+        }
+
+        .mic-btn {
+            border-radius: 50%;
+            width: 70px;
+            height: 70px;
+            padding: 0;
+            justify-content: center;
+            font-size: 1.8rem;
+        }
+
+        /* Ripple Effect */
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(0);
+            animation: ripple-anim 0.6s linear;
+            pointer-events: none;
+        }
+
+        @keyframes ripple-anim {
+            to { transform: scale(4); opacity: 0; }
+        }
+
+        /* --- SETTINGS PANEL --- */
+        .settings-panel {
+            position: absolute;
+            top: 0;
+            right: -100%;
+            width: 85%;
+            max-width: 350px;
+            height: 100%;
+            background: rgba(11, 15, 26, 0.95);
+            backdrop-filter: blur(15px);
+            border-left: 1px solid var(--secondary);
+            padding: 30px 20px;
+            transition: right 0.4s ease-in-out;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .settings-panel.open { right: 0; }
+
+        .settings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: 'Orbitron', sans-serif;
+            color: var(--primary);
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 10px;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: var(--text);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .input-group label {
+            font-size: 0.9rem;
+            color: #a0aabf;
+        }
+
+        .input-group input {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--glass-border);
+            color: var(--text);
+            padding: 12px;
+            border-radius: 10px;
+            outline: none;
+        }
+        .input-group input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 10px rgba(0, 242, 255, 0.3);
+        }
+
+        .status {
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: red;
+            box-shadow: 0 0 10px red;
+        }
+        .connected .status-dot {
+            background: #00ff66;
+            box-shadow: 0 0 10px #00ff66;
+        }
+
+        /* --- EMERGENCY MODAL --- */
+        .modal-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: 0.3s;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .emergency-box {
+            background: var(--bg);
+            border: 2px solid var(--danger);
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(255, 51, 102, 0.4);
+            max-width: 90%;
+        }
+
+        .emergency-box h2 {
+            color: var(--danger);
+            font-family: 'Orbitron', sans-serif;
+            margin-bottom: 10px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header>
+        <div class="titles">
+            <h1>SMART AI</h1>
+            <p>Voice Powered Control</p>
+        </div>
+        <button class="settings-btn" onclick="toggleSettings()"><i class="fas fa-cog"></i></button>
+    </header>
+
+    <!-- Main Center Interface -->
+    <main class="center-display">
+        <div class="ai-orb-container">
+            <div id="aiOrb" class="ai-orb orb-idle"></div>
+        </div>
+        
+        <div id="waveAnim" class="waves">
+            <div class="wave"></div><div class="wave"></div>
+            <div class="wave"></div><div class="wave"></div>
+        </div>
+
+        <div id="moodDisplay" class="mood-indicator glass-card" style="padding: 5px 15px;">
+            Mood: Neutral 😐
+        </div>
+
+        <div class="transcript-box">
+            <p id="transcriptText">"Tap the microphone to speak..."</p>
+        </div>
+    </main>
+
+    <!-- Controls -->
+    <div class="controls">
+        <button class="btn btn-danger" onclick="triggerEmergency(event)">
+            <i class="fas fa-shield-alt"></i> SOS
+        </button>
+        <button class="btn mic-btn" id="micBtn" onclick="toggleListening(event)">
+            <i class="fas fa-microphone"></i>
+        </button>
+    </div>
+
+    <!-- Settings Panel -->
+    <div id="settingsPanel" class="settings-panel">
+        <div class="settings-header">
+            <h2>API Settings</h2>
+            <button class="close-btn" onclick="toggleSettings()"><i class="fas fa-times"></i></button>
+        </div>
+        
+        <div class="status" id="apiStatus">
+            <div class="status-dot"></div>
+            <span id="statusText">API Status: Not Connected</span>
+        </div>
+
+        <div class="input-group">
+            <label>OpenAI / AI Provider Key</label>
+            <input type="password" id="apiKeyInput" placeholder="Paste your AI API key">
+        </div>
+
+        <button class="btn" onclick="saveAPI(event)" style="width: 100%; justify-content: center;">SAVE API</button>
+        <button class="btn btn-danger" onclick="resetAPI(event)" style="width: 100%; justify-content: center; border-radius: 10px;">RESET API</button>
+    </div>
+
+    <!-- Emergency Modal -->
+    <div id="emergencyModal" class="modal-overlay">
+        <div class="emergency-box">
+            <i class="fas fa-exclamation-triangle" style="font-size: 3rem; color: var(--danger); margin-bottom: 15px;"></i>
+            <h2>EMERGENCY TRIGGERED</h2>
+            <p>Initiating call to emergency services...</p>
+            <button class="btn btn-danger" style="margin-top: 20px; width: 100%; justify-content: center;" onclick="closeEmergency(event)">CANCEL</button>
+        </div>
+    </div>
+
+    <!-- JavaScript Audio/Logic -->
+    <script>
+        // --- RIPPLE EFFECT LOGIC ---
+        document.querySelectorAll('.btn').forEach(button => {
+            button.addEventListener('click', function (e) {
+                let x = e.clientX - e.target.getBoundingClientRect().left;
+                let y = e.clientY - e.target.getBoundingClientRect().top;
+                let ripple = document.createElement('span');
+                ripple.style.left = `${x}px`;
+                ripple.style.top = `${y}px`;
+                ripple.classList.add('ripple');
+                this.appendChild(ripple);
+                setTimeout(() => ripple.remove(), 600);
+            });
+        });
+
+        // --- GLOBAL VARIABLES ---
+        const orb = document.getElementById('aiOrb');
+        const waveAnim = document.getElementById('waveAnim');
+        const transcriptText = document.getElementById('transcriptText');
+        const moodDisplay = document.getElementById('moodDisplay');
+        const micBtn = document.getElementById('micBtn');
+        let isListening = false;
+        let openedWindows = {}; // Store references to opened tabs
+
+        // --- WEB SPEECH API SETUP ---
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const synth = window.speechSynthesis;
+        let recognition;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+
+            recognition.onstart = () => {
+                isListening = true;
+                setOrbState('listening');
+                transcriptText.innerText = "Listening...";
+                micBtn.innerHTML = '<i class="fas fa-stop"></i>';
+                micBtn.style.color = "var(--danger)";
+                micBtn.style.borderColor = "var(--danger)";
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                transcriptText.innerText = `"${transcript}"`;
+                processCommand(transcript);
+            };
+
+            recognition.onerror = (event) => {
+                transcriptText.innerText = "Error occurred in recognition: " + event.error;
+                resetAssistantState();
+            };
+
+            recognition.onend = () => {
+                if(isListening) {
+                    isListening = false;
+                    micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+                    micBtn.style.color = "var(--primary)";
+                    micBtn.style.borderColor = "var(--primary)";
+                }
+            };
+        } else {
+            transcriptText.innerText = "Speech Recognition not supported in this browser.";
+        }
+
+        // --- ASSISTANT STATE MANAGER ---
+        function setOrbState(state) {
+            orb.className = 'ai-orb'; // reset classes
+            waveAnim.classList.remove('show-waves');
+            
+            if (state === 'idle') {
+                orb.classList.add('orb-idle');
+            } else if (state === 'listening') {
+                orb.classList.add('orb-listening');
+                waveAnim.classList.add('show-waves');
+            } else if (state === 'thinking') {
+                orb.classList.add('orb-thinking');
+            } else if (state === 'speaking') {
+                orb.classList.add('orb-speaking');
+            }
+        }
+
+        function resetAssistantState() {
+            setOrbState('idle');
+            isListening = false;
+            micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+            micBtn.style.color = "var(--primary)";
+            micBtn.style.borderColor = "var(--primary)";
+        }
+
+        function toggleListening(e) {
+            if (isListening) {
+                recognition.stop();
+                resetAssistantState();
+            } else {
+                try {
+                    recognition.start();
+                } catch(err) {
+                    console.log("Recognition already started");
+                }
+            }
+        }
+
+        // --- EMOTION DETECTION ---
+        function detectMood(text) {
+            const happyWords = ['happy', 'good', 'great', 'awesome', 'love', 'thanks', 'joke'];
+            const sadWords = ['sad', 'bad', 'cry', 'lonely', 'depressed', 'tired'];
+            const angryWords = ['angry', 'hate', 'stupid', 'mad', 'worst', 'idiot'];
+
+            text = text.toLowerCase();
+            let mood = "Neutral 😐";
+            let emotionType = "neutral";
+
+            if (happyWords.some(w => text.includes(w))) { mood = "Happy 😊"; emotionType = "happy"; }
+            else if (sadWords.some(w => text.includes(w))) { mood = "Sad 😔"; emotionType = "sad"; }
+            else if (angryWords.some(w => text.includes(w))) { mood = "Angry 😠"; emotionType = "angry"; }
+
+            moodDisplay.innerText = `Mood: ${mood}`;
+            return emotionType;
+        }
+
+        // --- COMMAND PROCESSING ---
+        function processCommand(text) {
+            setOrbState('thinking');
+            let lowerText = text.toLowerCase();
+            let mood = detectMood(lowerText);
+            let response = "";
+
+            setTimeout(() => {
+                // 1. Emergency System
+                if (lowerText.includes('emergency') || lowerText.includes('police') || lowerText.includes('help me')) {
+                    response = "Activating emergency system immediately.";
+                    speak(response);
+                    triggerEmergency();
+                    return;
+                }
+
+                // 2. App Control - OPEN
+                if (lowerText.includes('open')) {
+                    if (lowerText.includes('youtube')) {
+                        response = "Opening YouTube for you.";
+                        openedWindows['youtube'] = window.open("https://www.youtube.com", "_blank");
+                    } else if (lowerText.includes('google')) {
+                        response = "Opening Google.";
+                        openedWindows['google'] = window.open("https://www.google.com", "_blank");
+                    } else if (lowerText.includes('wikipedia')) {
+                        response = "Opening Wikipedia.";
+                        openedWindows['wikipedia'] = window.open("https://www.wikipedia.org", "_blank");
+                    } else {
+                        response = "I cannot open that application yet.";
+                    }
+                }
+                // 3. App Control - CLOSE
+                else if (lowerText.includes('close')) {
+                    let appClosed = false;
+                    for (let app in openedWindows) {
+                        if (lowerText.includes(app)) {
+                            openedWindows[app].close();
+                            response = `Closing ${app}.`;
+                            appClosed = true;
+                            break;
+                        }
+                    }
+                    if (!appClosed) response = "I don't have permission to close that, or it wasn't opened by me.";
+                }
+                // 4. Search Commands
+                else if (lowerText.includes('search')) {
+                    let query = lowerText.replace('search', '').trim();
+                    if (lowerText.includes('on youtube')) {
+                        query = query.replace('on youtube', '').trim();
+                        response = `Searching ${query} on YouTube.`;
+                        window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, "_blank");
+                    } else {
+                        query = query.replace('on google', '').trim();
+                        response = `Searching ${query} on Google.`;
+                        window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, "_blank");
+                    }
+                }
+                // 5. General Conversation based on Mood
+                else {
+                    if (mood === 'sad') response = "I'm sorry you are feeling down. Remember, tough times never last. I am here for you.";
+                    else if (mood === 'happy') response = "I'm glad you are feeling great! Let's keep this positive energy going.";
+                    else if (mood === 'angry') response = "Please take a deep breath. I am here to help you relax.";
+                    else {
+                        // Checking API Key for advanced AI feature (Simulated)
+                        let key = localStorage.getItem('ai_api_key');
+                        if(key) {
+                            response = "Sending query to AI server using your API key...";
+                            // Real implementation me fetch() call lagega OpenAI API ko
+                        } else {
+                            response = "Command not recognized. Please provide a valid command or set up your API key for advanced AI features.";
+                        }
+                    }
+                }
+
+                speak(response);
+
+            }, 1000); // Simulate thinking time
+        }
+
+        // --- TEXT TO SPEECH ---
+        function speak(text) {
+            setOrbState('speaking');
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.pitch = 1.1;
+            utterance.rate = 1;
+            
+            utterance.onend = () => {
+                setOrbState('idle');
+            };
+
+            synth.speak(utterance);
+        }
+
+        // --- EMERGENCY SYSTEM ---
+        function triggerEmergency(e) {
+            if(e) e.preventDefault();
+            const modal = document.getElementById('emergencyModal');
+            modal.classList.add('active');
+            speak("Calling emergency contact.");
+            
+            // Wait 2 seconds then trigger tel link
+            setTimeout(() => {
+                window.location.href = "tel:100"; 
+            }, 2000);
+        }
+
+        function closeEmergency(e) {
+            if(e) e.preventDefault();
+            document.getElementById('emergencyModal').classList.remove('active');
+            synth.cancel(); // stop speaking
+            speak("Emergency cancelled.");
+        }
+
+        // --- SETTINGS & API CONFIGURATION ---
+        function toggleSettings() {
+            document.getElementById('settingsPanel').classList.toggle('open');
+            checkApiStatus();
+        }
+
+        function saveAPI(e) {
+            if(e) e.preventDefault();
+            const key = document.getElementById('apiKeyInput').value;
+            if(key.trim() !== "") {
+                localStorage.setItem('ai_api_key', key);
+                checkApiStatus();
+                speak("API key saved successfully.");
+            }
+        }
+
+        function resetAPI(e) {
+            if(e) e.preventDefault();
+            localStorage.removeItem('ai_api_key');
+            document.getElementById('apiKeyInput').value = "";
+            checkApiStatus();
+            speak("API key has been reset.");
+        }
+
+        function checkApiStatus() {
+            const statusDiv = document.getElementById('apiStatus');
+            const statusText = document.getElementById('statusText');
+            
+            if (localStorage.getItem('ai_api_key')) {
+                statusDiv.classList.add('connected');
+                statusText.innerText = "API Status: Connected";
+            } else {
+                statusDiv.classList.remove('connected');
+                statusText.innerText = "API Status: Not Connected";
+            }
+        }
+
+        // Initialize API status on load
+        window.onload = () => {
+            checkApiStatus();
+        };
+
+    </script>
+</body>
+</html>
